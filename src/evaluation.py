@@ -20,6 +20,29 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
+try:
+    from src.plot_utils import (
+        add_subplot_label,
+        create_two_panel_figure,
+        create_single_panel_figure,
+        format_axis,
+        format_legend,
+        save_publication_figure,
+        setup_publication_theme,
+        MAIN_TITLE_SIZE
+    )
+except ImportError:
+    from plot_utils import (
+        add_subplot_label,
+        create_two_panel_figure,
+        create_single_panel_figure,
+        format_axis,
+        format_legend,
+        save_publication_figure,
+        setup_publication_theme,
+        MAIN_TITLE_SIZE
+    )
+
 
 def evaluate_predictions(
     y_true: np.ndarray,
@@ -121,22 +144,21 @@ def generate_actual_vs_pred_plot(
     save_path: Path
 ) -> None:
     """Generate high-resolution Actual vs Predicted comparison plot."""
-    plt.figure(figsize=(15, 6))
+    plot_dir = save_path.parent
+    fig, ax = create_single_panel_figure(figsize=(14.0, 5.6))
     
-    plt.plot(timestamps, y_true, label="Actual Ground Truth (24h Ahead)", color="#0f172a", linewidth=1.5, alpha=0.85)
-    plt.plot(timestamps, y_pred, label="LightGBM Predicted (24h Ahead)", color="#0284c7", linewidth=1.5, linestyle="--")
+    ax.plot(timestamps, y_true, label="Actual Ground Truth (24h Ahead)", color="#0f172a", linewidth=1.2, alpha=0.9)
+    ax.plot(timestamps, y_pred, label="LightGBM Predicted (24h Ahead)", color="#0284c7", linewidth=1.2, linestyle="--")
     
-    metric_text = f"Test MAE: {metrics['MAE']:.3f} | Test RMSE: {metrics['RMSE']:.3f} | R²: {metrics['R2_Score']:.3f}"
-    plt.title(f"24-Hour-Ahead Soil/Earth Moisture Forecasting Performance\n({metric_text})", fontsize=13, fontweight="bold", pad=12)
-    plt.xlabel("Date / Time (Chronological Test Partition)", fontsize=11, fontweight="semibold")
-    plt.ylabel("Soil/Earth Moisture (%)", fontsize=11, fontweight="semibold")
-    plt.legend(loc="upper right", frameon=True, facecolor="white", edgecolor="#e2e8f0", fontsize=11)
-    plt.grid(True, linestyle="--", alpha=0.5)
+    format_axis(
+        ax,
+        xlabel="Date / Time (Chronological Test Partition)",
+        ylabel="Soil/Earth Moisture (%)"
+    )
+    format_legend(ax, loc="upper right")
     
-    plt.tight_layout()
-    plt.savefig(save_path, dpi=300, bbox_inches="tight")
-    plt.close()
-    print(f"  [+] Saved Actual vs Predicted plot to: {save_path}")
+    alt_path = plot_dir / "Prediction_Figure_01.png"
+    save_publication_figure(fig, [save_path, alt_path])
 
 
 def generate_residuals_plot(
@@ -144,31 +166,38 @@ def generate_residuals_plot(
     y_pred: np.ndarray,
     save_path: Path
 ) -> None:
-    """Generate residual error diagnostics plot (distribution + scatter)."""
+    """Generate residual error diagnostics plot with 2 vertically stacked subplots."""
+    plot_dir = save_path.parent
     residuals = y_true - y_pred
     
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15, 5))
+    fig, (ax1, ax2) = create_two_panel_figure(
+        figsize=(14.0, 7.4),
+        sharex=False,
+        gridspec_kw={"height_ratios": [1, 1], "hspace": 0.35}
+    )
     
-    # Residuals vs Predicted
-    ax1.scatter(y_pred, residuals, color="#0284c7", alpha=0.4, edgecolors="none", s=25)
-    ax1.axhline(0, color="#ef4444", linestyle="--", linewidth=1.5)
-    ax1.set_title("Residuals vs. Predicted Values", fontsize=12, fontweight="bold")
-    ax1.set_xlabel("Predicted Moisture (%)", fontsize=11)
-    ax1.set_ylabel("Residual (Actual - Predicted)", fontsize=11)
-    ax1.grid(True, linestyle="--", alpha=0.5)
+    # Subplot 1 (Top): Residuals vs Predicted
+    ax1.scatter(y_pred, residuals, color="#0284c7", alpha=0.5, edgecolors="#0369a1", s=24, linewidth=0.5)
+    ax1.axhline(0, color="#ef4444", linestyle="--", linewidth=1.2)
+    format_axis(
+        ax1,
+        xlabel="Predicted Moisture (%)",
+        ylabel="Residual (Actual - Predicted)"
+    )
+    add_subplot_label(ax1, "(a)", x=0.988, y=0.94)
     
-    # Residual Distribution Histogram
-    ax2.hist(residuals, bins=40, color="#10b981", edgecolor="black", alpha=0.75, density=True)
-    ax2.axvline(0, color="#ef4444", linestyle="--", linewidth=1.5)
-    ax2.set_title(f"Residual Error Distribution (Mean={np.mean(residuals):.3f}, Std={np.std(residuals):.3f})", fontsize=12, fontweight="bold")
-    ax2.set_xlabel("Prediction Error", fontsize=11)
-    ax2.set_ylabel("Density", fontsize=11)
-    ax2.grid(True, linestyle="--", alpha=0.5)
+    # Subplot 2 (Bottom): Residual Distribution Histogram
+    ax2.hist(residuals, bins=40, color="#10b981", edgecolor="#065f46", alpha=0.75, density=True)
+    ax2.axvline(0, color="#ef4444", linestyle="--", linewidth=1.2)
+    format_axis(
+        ax2,
+        xlabel="Prediction Error (%)",
+        ylabel="Probability Density"
+    )
+    add_subplot_label(ax2, "(b)", x=0.988, y=0.94)
     
-    plt.tight_layout()
-    plt.savefig(save_path, dpi=300, bbox_inches="tight")
-    plt.close()
-    print(f"  [+] Saved Residuals analysis plot to: {save_path}")
+    alt_path = plot_dir / "Residuals_Figure_01.png"
+    save_publication_figure(fig, [save_path, alt_path])
 
 
 if __name__ == "__main__":

@@ -15,6 +15,27 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+try:
+    from src.plot_utils import (
+        add_subplot_label,
+        create_two_panel_figure,
+        format_axis,
+        format_legend,
+        save_publication_figure,
+        setup_publication_theme,
+        MAIN_TITLE_SIZE
+    )
+except ImportError:
+    from plot_utils import (
+        add_subplot_label,
+        create_two_panel_figure,
+        format_axis,
+        format_legend,
+        save_publication_figure,
+        setup_publication_theme,
+        MAIN_TITLE_SIZE
+    )
+
 
 def apply_hampel_filter(
     series: pd.Series,
@@ -139,12 +160,15 @@ def generate_hampel_plot(
     save_path: Path
 ) -> None:
     """Generate and save publication-grade Hampel filtering visual comparison."""
-    plt.style.use("seaborn-v0_8-whitegrid" if "seaborn-v0_8-whitegrid" in plt.style.available else "default")
-    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(14, 8), sharex=True, gridspec_kw={"height_ratios": [2.5, 1]})
+    fig, (ax1, ax2) = create_two_panel_figure(
+        figsize=(14.0, 7.2),
+        sharex=False,
+        gridspec_kw={"height_ratios": [2.2, 1.0], "hspace": 0.36}
+    )
     
     # Top Plot: Signal vs Cleaned Signal & Outliers
-    ax1.plot(df["timestamp"], df[raw_col], color="#94a3b8", alpha=0.7, label="Original Raw Signal", linewidth=1.2)
-    ax1.plot(df["timestamp"], df[target_col], color="#0284c7", label="Hampel Cleaned Signal", linewidth=1.5)
+    ax1.plot(df["timestamp"], df[raw_col], color="#64748b", alpha=0.75, label="Original Raw Signal", linewidth=1.1)
+    ax1.plot(df["timestamp"], df[target_col], color="#0284c7", label="Hampel Cleaned Signal", linewidth=1.3)
     
     outliers = df[df[flag_col]]
     if not outliers.empty:
@@ -152,31 +176,35 @@ def generate_hampel_plot(
             outliers["timestamp"],
             outliers[raw_col],
             color="#ef4444",
-            s=40,
+            s=22,
             zorder=5,
-            edgecolors="black",
-            linewidth=0.5,
+            edgecolors="#7f1d1d",
+            linewidth=0.6,
             label=f"Detected Outliers (n={len(outliers)})"
         )
         
-    ax1.set_title("Hampel Outlier Filtering: Soil/Earth Moisture Time Series", fontsize=14, fontweight="bold", pad=12)
-    ax1.set_ylabel("Earth Moisture (%)", fontsize=11, fontweight="semibold")
-    ax1.legend(loc="upper right", frameon=True, facecolor="white", edgecolor="#e2e8f0")
-    ax1.grid(True, linestyle="--", alpha=0.5)
+    format_axis(
+        ax1,
+        xlabel="Date / Time",
+        ylabel="Earth Moisture (%)"
+    )
+    format_legend(ax1, loc="upper right")
+    add_subplot_label(ax1, "(a)", x=0.988, y=0.73)
     
     # Bottom Plot: Residual Outlier Magnitude
     residuals = (df[raw_col] - df[target_col]).abs()
     ax2.plot(df["timestamp"], residuals, color="#e11d48", linewidth=1.0, label="|Raw - Cleaned| (Noise Deviation)")
-    ax2.set_title("Absolute Outlier Correction Magnitude", fontsize=12, fontweight="semibold")
-    ax2.set_xlabel("Date / Time", fontsize=11, fontweight="semibold")
-    ax2.set_ylabel("Deviation", fontsize=11, fontweight="semibold")
-    ax2.legend(loc="upper right", frameon=True, facecolor="white", edgecolor="#e2e8f0")
-    ax2.grid(True, linestyle="--", alpha=0.5)
+    format_axis(
+        ax2,
+        xlabel="Date / Time",
+        ylabel="Deviation (%)"
+    )
+    format_legend(ax2, loc="upper right")
+    add_subplot_label(ax2, "(b)", x=0.988, y=0.73)
     
-    plt.tight_layout()
-    plt.savefig(save_path, dpi=300, bbox_inches="tight")
-    plt.close()
-    print(f"  [+] Saved Hampel comparison plot to: {save_path}")
+    # Save both standard numbered filename and systematic category filename
+    alt_path = save_path.parent / "Hampel_Figure_01.png"
+    save_publication_figure(fig, [save_path, alt_path])
 
 
 if __name__ == "__main__":

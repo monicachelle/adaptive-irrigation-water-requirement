@@ -27,6 +27,11 @@ TEAM MEMBERS / STUDENT DETAILS:
 1. DATASET SOURCES & REFERENCES / DOWNLOAD LINKS
 ================================================================================
 
+DATASET LINK : 
+
+https://drive.google.com/drive/folders/1TFTcrCI4jw9KBhjJjUh-vymPBi2xnmPk?usp=sharing
+
+
 A. PRIMARY REAL-WORLD AGRICULTURAL SENSOR DATASET:
    • Source / Publisher: BIORO Agricultural Research Station / AgriData Platform
    • Benchmark Repository: Open Agricultural IoT Weather & Soil Monitoring Repository

@@ -13,6 +13,27 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+try:
+    from src.plot_utils import (
+        add_subplot_label,
+        create_two_panel_figure,
+        create_single_panel_figure,
+        format_axis,
+        save_publication_figure,
+        setup_publication_theme,
+        MAIN_TITLE_SIZE
+    )
+except ImportError:
+    from plot_utils import (
+        add_subplot_label,
+        create_two_panel_figure,
+        create_single_panel_figure,
+        format_axis,
+        save_publication_figure,
+        setup_publication_theme,
+        MAIN_TITLE_SIZE
+    )
+
 # Import PyEMD CEEMDAN implementation with fallback
 try:
     from PyEMD import CEEMDAN, EEMD, EMD
@@ -155,36 +176,90 @@ def generate_imf_plot(
     imfs: np.ndarray,
     save_path: Path
 ) -> None:
-    """Generate multi-panel plot showing original signal, each IMF, and residue."""
+    """Generate publication-grade split figures for CEEMDAN decomposition.
+    
+    Each figure contains at most 2 vertically stacked subplots (600 DPI, IEEE bold styling).
+    Saves:
+    - CEEMDAN_Figure_01.png: Original Signal + IMF 1
+    - CEEMDAN_Figure_02.png: IMF 2 + IMF 3
+    - CEEMDAN_Figure_03.png: IMF 4 + IMF 5
+    - CEEMDAN_Figure_04.png: IMF 6 + IMF 7
+    - CEEMDAN_Figure_05.png: IMF 8 + Residue
+    Also retains 02_ceemdan_imfs.png for backward compatibility.
+    """
+    plot_dir = save_path.parent
     num_components = imfs.shape[0]
-    fig, axes = plt.subplots(num_components + 1, 1, figsize=(14, 2.2 * (num_components + 1)), sharex=True)
+    palette = ["#0284c7", "#0d9488", "#16a34a", "#ca8a04", "#ea580c", "#dc2626", "#7c3aed", "#4f46e5", "#0284c7"]
     
-    # Plot Original Cleaned Signal
-    axes[0].plot(timestamps, original_signal, color="#0f172a", linewidth=1.2)
-    axes[0].set_title("Target Signal: Soil/Earth Moisture (Hampel Cleaned)", fontsize=11, fontweight="bold")
-    axes[0].set_ylabel("Original", fontsize=10, fontweight="semibold")
-    axes[0].grid(True, linestyle="--", alpha=0.5)
+    # Construct sequence of all subplots
+    components = []
+    # 1. Original Cleaned Signal
+    components.append({
+        "data": original_signal,
+        "title": "Target Signal: Soil/Earth Moisture (Hampel Cleaned)",
+        "ylabel": "Original (%)",
+        "color": "#0f172a"
+    })
     
-    # Plot each IMF
-    palette = ["#0284c7", "#0d9488", "#16a34a", "#ca8a04", "#ea580c", "#dc2626", "#7c3aed", "#4f46e5"]
+    # 2. Extracted IMFs
     for i in range(num_components - 1):
         color = palette[i % len(palette)]
-        axes[i + 1].plot(timestamps, imfs[i], color=color, linewidth=1.0)
-        axes[i + 1].set_title(f"IMF {i + 1} (High → Mid Frequency)", fontsize=10, fontweight="bold")
-        axes[i + 1].set_ylabel(f"IMF {i + 1}", fontsize=10)
-        axes[i + 1].grid(True, linestyle="--", alpha=0.5)
+        components.append({
+            "data": imfs[i],
+            "title": f"IMF {i + 1} (High → Mid Frequency)",
+            "ylabel": f"IMF {i + 1}",
+            "color": color
+        })
         
-    # Plot Residue
-    axes[-1].plot(timestamps, imfs[-1], color="#b91c1c", linewidth=1.5)
-    axes[-1].set_title("Residue (Long-Term Seasonal Trend)", fontsize=10, fontweight="bold")
-    axes[-1].set_ylabel("Residue", fontsize=10)
-    axes[-1].set_xlabel("Date / Time", fontsize=11, fontweight="semibold")
-    axes[-1].grid(True, linestyle="--", alpha=0.5)
+    # 3. Residue
+    components.append({
+        "data": imfs[-1],
+        "title": "Residue (Long-Term Seasonal Trend)",
+        "ylabel": "Residue (%)",
+        "color": "#b91c1c"
+    })
     
-    plt.tight_layout()
-    plt.savefig(save_path, dpi=300, bbox_inches="tight")
-    plt.close()
-    print(f"  [+] Saved CEEMDAN IMFs visualization to: {save_path}")
+    # Pair components into figures (maximum 2 subplots per figure, vertically arranged)
+    num_figures = (len(components) + 1) // 2
+    for fig_idx in range(num_figures):
+        idx1 = fig_idx * 2
+        idx2 = idx1 + 1
+        
+        comp1 = components[idx1]
+        has_second = idx2 < len(components)
+        
+        figure_num = fig_idx + 1
+        ceemdan_filename = f"CEEMDAN_Figure_{figure_num:02d}.png"
+        ceemdan_path = plot_dir / ceemdan_filename
+        
+        if has_second:
+            comp2 = components[idx2]
+            fig, (ax1, ax2) = create_two_panel_figure(
+                figsize=(14.0, 7.2),
+                sharex=False,
+                gridspec_kw={"height_ratios": [1, 1], "hspace": 0.35}
+            )
+            
+            # Subplot 1
+            ax1.plot(timestamps, comp1["data"], color=comp1["color"], linewidth=1.0)
+            format_axis(ax1, xlabel="Date / Time", ylabel=comp1["ylabel"])
+            add_subplot_label(ax1, "(a)", x=0.988, y=0.94)
+            
+            # Subplot 2
+            ax2.plot(timestamps, comp2["data"], color=comp2["color"], linewidth=1.0)
+            format_axis(ax2, xlabel="Date / Time", ylabel=comp2["ylabel"])
+            add_subplot_label(ax2, "(b)", x=0.988, y=0.94)
+        else:
+            fig, ax = create_single_panel_figure(figsize=(14.0, 4.3))
+            ax.plot(timestamps, comp1["data"], color=comp1["color"], linewidth=1.0)
+            format_axis(ax, xlabel="Date / Time", ylabel=comp1["ylabel"])
+            
+        save_targets = [ceemdan_path]
+        if figure_num == 1:
+            save_targets.append(save_path)
+        save_publication_figure(fig, save_targets)
+        
+    print(f"  [+] Saved {num_figures} publication-grade CEEMDAN figures (CEEMDAN_Figure_01 to CEEMDAN_Figure_{num_figures:02d}) to: {plot_dir}")
 
 
 if __name__ == "__main__":

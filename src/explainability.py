@@ -10,9 +10,25 @@ Generates:
 from pathlib import Path
 from typing import Optional
 import matplotlib.pyplot as plt
+import matplotlib.ticker as ticker
 import numpy as np
 import pandas as pd
 import shap
+
+try:
+    from src.plot_utils import (
+        format_axis,
+        save_publication_figure,
+        setup_publication_theme,
+        MAIN_TITLE_SIZE
+    )
+except ImportError:
+    from plot_utils import (
+        format_axis,
+        save_publication_figure,
+        setup_publication_theme,
+        MAIN_TITLE_SIZE
+    )
 
 
 def run_shap_analysis(
@@ -52,33 +68,54 @@ def run_shap_analysis(
     
     # 1. Feature Importance Bar Plot
     plot_path_imp = plot_dir / "06_shap_importance.png"
-    plt.figure(figsize=(10, 6))
+    alt_path_imp = plot_dir / "SHAP_Figure_01.png"
+    setup_publication_theme()
+    fig1 = plt.figure(figsize=(10.5, 6.5))
     shap.plots.bar(shap_values, max_display=max_display, show=False)
-    plt.title("SHAP Global Feature Importance (Mean |SHAP Value|)", fontsize=13, fontweight="bold", pad=12)
-    plt.tight_layout()
-    plt.savefig(plot_path_imp, dpi=300, bbox_inches="tight")
-    plt.close()
-    print(f"  [+] Saved SHAP Feature Importance plot to: {plot_path_imp}")
+    ax1 = plt.gca()
+    format_axis(
+        ax1,
+        xlabel="Mean |SHAP Value| (Impact on 24h Prediction)",
+        grid_linestyle="--",
+        grid_alpha=0.5
+    )
+    save_publication_figure(fig1, [plot_path_imp, alt_path_imp])
     
     # 2. SHAP Beeswarm Summary Plot
     plot_path_sum = plot_dir / "07_shap_summary.png"
-    plt.figure(figsize=(11, 7))
+    alt_path_sum = plot_dir / "SHAP_Figure_02.png"
+    setup_publication_theme()
+    fig2 = plt.figure(figsize=(10.5, 6.8))
     shap.plots.beeswarm(shap_values, max_display=max_display, show=False)
-    plt.title("SHAP Summary Plot: Feature Impact on 24h Soil Moisture Prediction", fontsize=13, fontweight="bold", pad=12)
-    plt.tight_layout()
-    plt.savefig(plot_path_sum, dpi=300, bbox_inches="tight")
-    plt.close()
-    print(f"  [+] Saved SHAP Beeswarm Summary plot to: {plot_path_sum}")
+    ax2 = plt.gca()
+    format_axis(
+        ax2,
+        xlabel="SHAP Value (Impact on Model Output)",
+        grid_linestyle="--",
+        grid_alpha=0.5
+    )
+    for extra_ax in fig2.axes:
+        if extra_ax is not ax2 and extra_ax.get_ylabel():
+            extra_ax.set_ylabel(extra_ax.get_ylabel(), fontsize=11, fontweight="bold")
+    save_publication_figure(fig2, [plot_path_sum, alt_path_sum])
     
     # 3. Individual Instance Waterfall Plot (Latest / Representative Sample)
     plot_path_water = plot_dir / "08_shap_waterfall.png"
-    plt.figure(figsize=(10, 6))
+    alt_path_water = plot_dir / "SHAP_Figure_03.png"
+    setup_publication_theme()
+    fig3 = plt.figure(figsize=(11.0, 6.8))
     shap.plots.waterfall(shap_values[0], max_display=10, show=False)
-    plt.title("Local Prediction Explanation: Individual Test Instance Waterfall", fontsize=13, fontweight="bold", pad=12)
-    plt.tight_layout()
-    plt.savefig(plot_path_water, dpi=300, bbox_inches="tight")
-    plt.close()
-    print(f"  [+] Saved SHAP Local Waterfall plot to: {plot_path_water}")
+    fig3.axes[0].xaxis.set_major_locator(ticker.MultipleLocator(20))
+    for extra_ax in fig3.axes:
+        for label in extra_ax.get_xticklabels():
+            label.set_fontsize(10)
+            label.set_fontweight("bold")
+            label.set_color("#0f172a")
+        for label in extra_ax.get_yticklabels():
+            label.set_fontsize(11)
+            label.set_fontweight("bold")
+            label.set_color("#0f172a")
+    save_publication_figure(fig3, [plot_path_water, alt_path_water])
     
     # Compute and display top 5 features
     mean_abs_shap = np.abs(shap_values.values).mean(axis=0)

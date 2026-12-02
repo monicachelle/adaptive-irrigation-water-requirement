@@ -17,6 +17,29 @@ import numpy as np
 import pandas as pd
 from scipy.stats import pearsonr
 
+try:
+    from src.plot_utils import (
+        add_subplot_label,
+        create_two_panel_figure,
+        create_single_panel_figure,
+        format_axis,
+        format_legend,
+        save_publication_figure,
+        setup_publication_theme,
+        MAIN_TITLE_SIZE
+    )
+except ImportError:
+    from plot_utils import (
+        add_subplot_label,
+        create_two_panel_figure,
+        create_single_panel_figure,
+        format_axis,
+        format_legend,
+        save_publication_figure,
+        setup_publication_theme,
+        MAIN_TITLE_SIZE
+    )
+
 
 def analyze_imf_characteristics(
     original_signal: np.ndarray,
@@ -222,16 +245,34 @@ def generate_reconstruction_plot(
     noise_component: np.ndarray,
     save_path: Path
 ) -> None:
-    """Generate visual comparison of Cleaned vs Reconstructed Signal."""
-    fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=(14, 10), sharex=True, gridspec_kw={"height_ratios": [2, 2, 1]})
+    """Generate publication-grade split visual comparisons for signal reconstruction.
+    
+    Split into 2 separate figures (max 2 subplots vertically per image, 600 DPI):
+    - Reconstruction_Figure_01.png: Panel 1 (Cleaned vs Reconstructed) + Panel 2 (Selected IMFs)
+    - Reconstruction_Figure_02.png: Panel 3 (Filtered High-Frequency Noise Residual)
+    Also saves 03_signal_reconstruction.png for backward compatibility.
+    """
+    plot_dir = save_path.parent
+    
+    # -------------------------------------------------------------
+    # FIGURE 1: Cleaned vs Reconstructed Signal + Selected IMFs Overlay
+    # -------------------------------------------------------------
+    fig1, (ax1, ax2) = create_two_panel_figure(
+        figsize=(14.0, 7.4),
+        sharex=False,
+        gridspec_kw={"height_ratios": [1.1, 1.0], "hspace": 0.35}
+    )
     
     # Panel 1: Original Cleaned vs Reconstructed
-    ax1.plot(timestamps, original_signal, color="#94a3b8", alpha=0.8, linewidth=1.2, label="Hampel Cleaned Signal")
-    ax1.plot(timestamps, reconstructed_signal, color="#059669", linewidth=1.6, label=f"Reconstructed Signal (Sum of Selected IMFs: {selected_indices})")
-    ax1.set_title("Selective Signal Reconstruction via Informative IMFs", fontsize=13, fontweight="bold")
-    ax1.set_ylabel("Earth Moisture (%)", fontsize=11, fontweight="semibold")
-    ax1.legend(loc="upper right", frameon=True, facecolor="white", edgecolor="#e2e8f0")
-    ax1.grid(True, linestyle="--", alpha=0.5)
+    ax1.plot(timestamps, original_signal, color="#64748b", alpha=0.8, linewidth=1.1, label="Hampel Cleaned Signal")
+    ax1.plot(timestamps, reconstructed_signal, color="#059669", linewidth=1.3, label=f"Reconstructed Signal (Sum of Selected IMFs: {selected_indices})")
+    format_axis(
+        ax1,
+        xlabel="Date / Time",
+        ylabel="Earth Moisture (%)"
+    )
+    format_legend(ax1, loc="upper right")
+    add_subplot_label(ax1, "(a)", x=0.988, y=0.77)
     
     # Panel 2: Selected IMFs Overlay
     palette = ["#0284c7", "#0d9488", "#16a34a", "#ca8a04", "#ea580c", "#dc2626", "#7c3aed"]
@@ -239,24 +280,34 @@ def generate_reconstruction_plot(
     for idx in selected_indices:
         label = f"IMF {idx+1}" if idx < num_comp - 1 else "Residue"
         color = palette[idx % len(palette)]
-        ax2.plot(timestamps, imfs[idx], label=label, color=color, linewidth=1.1, alpha=0.85)
-    ax2.set_title("Selected Informative Component Modes (IMFs + Residue)", fontsize=11, fontweight="bold")
-    ax2.set_ylabel("Amplitude", fontsize=11, fontweight="semibold")
-    ax2.legend(loc="upper right", ncol=4, frameon=True, facecolor="white", edgecolor="#e2e8f0")
-    ax2.grid(True, linestyle="--", alpha=0.5)
+        ax2.plot(timestamps, imfs[idx], label=label, color=color, linewidth=1.1, alpha=0.9)
+        
+    format_axis(
+        ax2,
+        xlabel="Date / Time",
+        ylabel="Amplitude"
+    )
+    format_legend(ax2, loc="upper right", ncol=min(4, len(selected_indices)))
+    add_subplot_label(ax2, "(b)", x=0.988, y=0.94, zorder=3)
     
-    # Panel 3: Filtered Noise Deviation
-    ax3.plot(timestamps, noise_component, color="#dc2626", linewidth=0.9, label="Filtered High-Frequency Noise Residual")
-    ax3.set_title("Filtered Noise Residual (Raw - Reconstructed)", fontsize=11, fontweight="semibold")
-    ax3.set_xlabel("Date / Time", fontsize=11, fontweight="semibold")
-    ax3.set_ylabel("Noise", fontsize=11, fontweight="semibold")
-    ax3.legend(loc="upper right", frameon=True, facecolor="white", edgecolor="#e2e8f0")
-    ax3.grid(True, linestyle="--", alpha=0.5)
+    path_recon_01 = plot_dir / "Reconstruction_Figure_01.png"
+    save_publication_figure(fig1, [path_recon_01, save_path])
     
-    plt.tight_layout()
-    plt.savefig(save_path, dpi=300, bbox_inches="tight")
-    plt.close()
-    print(f"  [+] Saved selective reconstruction plot to: {save_path}")
+    # -------------------------------------------------------------
+    # FIGURE 2: Filtered Stochastic Noise Residual (Odd-remainder: 1 plot)
+    # -------------------------------------------------------------
+    fig2, ax3 = create_single_panel_figure(figsize=(14.0, 4.3))
+    ax3.plot(timestamps, noise_component, color="#dc2626", linewidth=1.0, label="Filtered High-Frequency Noise Residual")
+    format_axis(
+        ax3,
+        xlabel="Date / Time",
+        ylabel="Noise Deviation (%)"
+    )
+    format_legend(ax3, loc="upper right")
+    
+    path_recon_02 = plot_dir / "Reconstruction_Figure_02.png"
+    save_publication_figure(fig2, [path_recon_02])
+    print(f"  [+] Saved Reconstruction Figures (Reconstruction_Figure_01 & 02) to: {plot_dir}")
 
 
 if __name__ == "__main__":
